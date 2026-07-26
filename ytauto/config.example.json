@@ -1,0 +1,60 @@
+{
+  "_comment": "Copy to config.json and edit. Delete keys you don't need — defaults fill in.",
+
+  "channel": {
+    "niche": "surprising science facts",
+    "language": "en",
+    "format": "shorts",
+    "target_words": 110
+  },
+
+  "_llm_help": "provider: offline | groq | openai | openrouter | together | ollama. Groq has a free tier and is the easiest paid-quality option. Leave 'offline' to run with zero API keys (uses built-in templates).",
+  "llm": {
+    "provider": "offline",
+    "api_key": "",
+    "model": "",
+    "base_url": ""
+  },
+
+  "_tts_help": "edge = free Microsoft voices, needs internet, gives the best word timings. espeak = fully offline but robotic. piper = offline and good, needs a .onnx voice file.",
+  "tts": {
+    "provider": "edge",
+    "voice": "en-US-AriaNeural",
+    "rate": "+8%",
+    "pitch": "+0Hz",
+    "piper_model": ""
+  },
+
+  "_visuals_help": "procedural = generated locally, no key. pexels = real stock photos, free API key from pexels.com/api",
+  "visuals": {
+    "provider": "procedural",
+    "pexels_api_key": "",
+    "palette": "auto"
+  },
+
+  "render": {
+    "fps": 30,
+    "music": "",
+    "music_volume": 0.10,
+    "captions": true,
+    "caption_font": "DejaVu Sans",
+    "caption_size": 0
+  },
+
+  "_youtube_help": "Set enabled=true only after 'python yta.py auth' succeeds. Keep privacy='private' until you have reviewed a few outputs.",
+  "youtube": {
+    "enabled": false,
+    "privacy": "private",
+    "category_id": "27",
+    "made_for_kids": false,
+    "client_secrets": "client_secret.json",
+    "token_file": "token.json",
+    "oauth_port": 8080,
+    "disclose_synthetic": true
+  },
+
+  "schedule": {
+    "videos_per_day": 1,
+    "hours": ["09:00"]
+  }
+}
