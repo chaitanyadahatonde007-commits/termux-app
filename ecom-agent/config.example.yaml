@@ -1,0 +1,27 @@
+business:
+  name: "My Store"
+  niche: "handmade leather wallets"
+  currency: INR
+  min_margin_pct: 35
+  audience: "men 25-40 buying gifts"
+
+limits:
+  # 0 means the agent can never spend money. Raise deliberately.
+  daily_spend_cap: 0
+  # Never set this false until you have reviewed weeks of output.
+  require_approval: true
+  max_listings_per_day: 20
+
+pricing:
+  # Costs added on top of unit cost before margin is applied.
+  shipping_cost: 60
+  payment_fee_pct: 2.5
+  packaging_cost: 20
+  # Round final price to this (e.g. 9 -> prices end in 9).
+  charm_ending: 9
+
+llm:
+  provider: none        # none | openai | anthropic | ollama
+  model: ""
+  api_key_env: ECOM_AGENT_API_KEY
+  base_url: ""          # for ollama, e.g. http://127.0.0.1:11434

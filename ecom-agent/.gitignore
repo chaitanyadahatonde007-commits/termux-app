@@ -1,0 +1,7 @@
+.venv/
+data/
+config.yaml
+inbox.txt
+__pycache__/
+*.pyc
+.pytest_cache/
