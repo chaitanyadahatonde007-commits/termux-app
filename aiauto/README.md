@@ -136,19 +136,22 @@ Install the **Termux:Widget** app, then long-press your home screen →
 Widgets → Termux. The task reads your clipboard and writes the result back to
 it.
 
-### Agent mode
+### Agent mode & Live Permission Gate
 
-The model proposes shell commands; you stay in charge.
+The model proposes shell commands, Android automation tasks (SMS, battery, camera, clipboard), and web actions (URL scraping, API requests) — you stay in charge.
 
 ```bash
 ai do "find the 5 biggest files in my downloads"
-ai do "set up a python project here" --confirm    # ask every time
-ai do "check disk usage" --yes                    # unattended
+ai do "check battery and notify me if below 30%"
+ai do "scrape headline news from hacker news and summarize" --web   # ask in Web UI browser!
+ai do "set up a python project here" --confirm                      # ask via terminal Enter
+ai do "check disk usage" --yes                                      # unattended
 ```
 
-Three policies, set with `config.agent.policy` or per run:
+Four permission policies, set with `config.agent.policy` or per run:
 
-- `confirm` — every command needs Enter
+- `web` — sends permission requests to the live **Web UI modal card** on your Android phone's browser so you can approve or reject with a tap!
+- `confirm` — every command needs Enter in the terminal
 - `allowlist` *(default)* — read-only commands run automatically, anything that
   writes asks first
 - `yes` — no prompting, for scheduled jobs
@@ -156,6 +159,38 @@ Three policies, set with `config.agent.policy` or per run:
 A hard blocklist is enforced under **all** policies: `rm -rf`, disk formatting,
 fork bombs, `curl … | sh`, force pushes, `git reset --hard`, and power control
 are refused outright.
+
+### Interactive Web UI (`ai webui`)
+
+Run a sleek, dark-mode, zero-dependency HTML5/JS Web UI directly from Termux:
+
+```bash
+ai webui --port 8080
+```
+
+Open `http://localhost:8080` in Chrome or Firefox on your Android phone to:
+- View live **Permission Approval Cards** and tap **[Approve Once]**, **[Reject Command]**, or **[Allowlist (Read-Only)]**.
+- Launch Agent Mode tasks (`ai do`) with real-time step-by-step progress and logs.
+- Switch between 13 free cloud providers and on-device **Local LLMs** (`ollama`, `llamacpp`).
+- Use the **Web & Android Toolbox** (Scrape URLs, check battery/sensors, read SMS, inspect clipboard).
+
+### On-Device Local LLMs (`ai local`)
+
+Run AI models completely offline on Android with zero network calls:
+
+```bash
+ai local status            # check if Ollama (port 11434) or llama.cpp (port 8080) is running
+ai local setup             # install Ollama via Termux pkg
+ai local test              # test local endpoint connectivity
+```
+
+To run an offline model in Termux:
+```bash
+pkg install -y ollama
+ollama serve &
+ollama pull llama3.2:3b
+ai -p ollama "hello from my offline Android phone!"
+```
 
 ---
 
@@ -223,10 +258,11 @@ free tier, for example, is non-commercial — aiauto flags that when you add it.
 aiauto/
   ai.py                 the CLI
   aiauto/
+    webui.py            zero-dependency Web UI server with live permission gate
     providers.py        13 providers, endpoints and free-tier metadata
     client.py           failover, cooldowns, usage tracking
     earn.py             the money tasks
-    agent.py            shell agent with the safety policies
+    agent.py            shell & Android/Web agent with the safety policies
     jobs.py             scheduler + Android JobScheduler handoff
     termux.py           notifications, clipboard, widgets, wake-lock
     offline.py          zero-key fallback templates

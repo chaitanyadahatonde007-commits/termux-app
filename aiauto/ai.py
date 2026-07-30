@@ -258,9 +258,19 @@ def cmd_do(args, cfg):
     if not goal:
         err("What should I do?   ai do \"find the 5 biggest files in ~\"")
         return 1
-    policy = "yes" if args.yes else ("confirm" if args.confirm else None)
+    policy = "web" if args.web else ("yes" if args.yes else ("confirm" if args.confirm else None))
     run_agent(cfg, goal, policy=policy, max_steps=args.steps, tier=args.tier)
     return 0
+
+
+def cmd_webui(args, cfg):
+    from aiauto.webui import serve_webui
+    return serve_webui(cfg, host=args.host, port=args.port)
+
+
+def cmd_local(args, cfg):
+    from aiauto.webui import handle_local_cmd
+    return handle_local_cmd(args, cfg)
 
 
 # ---------------------------------------------------------------------- jobs
@@ -633,11 +643,21 @@ def build_parser():
 
     sp = sub.add_parser("do", help="agent mode: model proposes shell commands")
     sp.add_argument("goal", nargs="*")
+    sp.add_argument("--web", action="store_true", help="use live Web UI permission gate")
     sp.add_argument("--yes", action="store_true", help="run without confirming")
     sp.add_argument("--confirm", action="store_true", help="confirm every command")
     sp.add_argument("--steps", type=int, help="max steps")
     sp.add_argument("--tier", dest="tier", choices=P.TIERS)
     sp.set_defaults(fn=cmd_do)
+
+    sp = sub.add_parser("webui", help="start the interactive Web UI server")
+    sp.add_argument("--port", type=int, default=8080, help="port to listen on (default: 8080)")
+    sp.add_argument("--host", default="0.0.0.0", help="host to bind to (default: 0.0.0.0)")
+    sp.set_defaults(fn=cmd_webui)
+
+    sp = sub.add_parser("local", help="setup and manage local LLMs (Ollama / llama.cpp)")
+    sp.add_argument("action", nargs="?", choices=["status", "setup", "test"], default="status")
+    sp.set_defaults(fn=cmd_local)
 
     sp = sub.add_parser("job", help="scheduled recurring tasks")
     js = sp.add_subparsers(dest="job_action", required=True)
@@ -692,7 +712,7 @@ def main():
     parser = build_parser()
 
     argv = sys.argv[1:]
-    known = {"setup", "keys", "providers", "models", "earn", "do", "job", "run",
+    known = {"setup", "keys", "providers", "models", "earn", "do", "webui", "local", "job", "run",
              "widget", "profile", "status", "work", "doctor", "reset-limits",
              *TASKS}
 

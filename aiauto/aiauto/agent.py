@@ -26,6 +26,7 @@ READ_ONLY = {
     "dirname", "realpath", "readlink", "diff", "cmp", "tree", "jq", "column",
     "less", "more", "nl", "tac", "seq", "expr", "test", "true", "false",
     "git", "python", "python3", "pip", "node", "npm", "ffprobe", "termux-info",
+    "termux-battery-status", "termux-wifi-connectioninfo", "curl", "wget",
 }
 
 # Refused under every policy. Ordered roughly by how bad the accident is.
@@ -49,6 +50,7 @@ BLOCKED = [
 SYSTEM = """You are an automation agent running inside Termux on an Android phone.
 
 You accomplish the user's goal by proposing shell commands one at a time.
+You can automate Android phone tasks (via Termux:API) and website/app tasks (via curl, python, or web APIs).
 
 Reply with JSON only:
 {"thought": "one short sentence on your reasoning",
@@ -63,6 +65,14 @@ Rules:
 - If the goal cannot be achieved, set done=true and explain why in answer.
 - Termux paths: $PREFIX=/data/data/com.termux/files/usr, $HOME=/data/data/com.termux/files/home
 - Use `pkg install -y <p>` for packages, never apt-get.
+- For Android automation, use termux-api CLI commands when available:
+  * Battery: termux-battery-status
+  * SMS: termux-sms-list, termux-sms-send -n NUMBER "msg"
+  * Notifications: termux-notification --title "..." --content "..."
+  * TTS & Audio: termux-tts-speak "...", termux-vibrate
+  * Clipboard: termux-clipboard-get, termux-clipboard-set
+  * Sensors/Location: termux-location, termux-wifi-connectioninfo
+- For Web/App automation: use curl -sL <url>, python -c "...", jq, or HTTP API requests.
 - Never use rm -rf, never format disks, never pipe curl into sh.
 - Keep commands short and single-purpose."""
 
@@ -119,6 +129,11 @@ def approve(cmd: str, policy: str) -> bool:
     if policy == "allowlist" and is_read_only(cmd):
         dim(f"auto-approved (read-only): {cmd}")
         return True
+    if policy == "web":
+        from .webui import request_web_approval
+        assessment = "Read-Only safe" if is_read_only(cmd) else "Modifies File/System/Network"
+        dim(f"Waiting for Web UI approval: {cmd}")
+        return request_web_approval(cmd, assessment)
     print()
     print(f"  {bold('Run this?')}  {cmd}")
     try:
@@ -145,14 +160,15 @@ def run_cmd(cmd: str, timeout: int = 120) -> tuple[int, str]:
 
 
 def run_agent(cfg: dict, goal: str, *, policy: str | None = None,
-              max_steps: int | None = None, tier: str | None = None) -> str:
+              max_steps: int | None = None, tier: str | None = None,
+              web_task_entry: dict | None = None) -> str:
     acfg = cfg.get("agent") or {}
     policy = policy or acfg.get("policy", "allowlist")
     max_steps = max_steps or int(acfg.get("max_steps", 8))
     tier = tier or acfg.get("tier", "code")
 
-    if policy not in ("confirm", "allowlist", "yes"):
-        raise Fail(f"Unknown agent policy '{policy}' (confirm|allowlist|yes)")
+    if policy not in ("confirm", "allowlist", "yes", "web"):
+        raise Fail(f"Unknown agent policy '{policy}' (confirm|allowlist|yes|web)")
 
     log(f"Goal: {goal}")
     dim(f"policy={policy}  max_steps={max_steps}")
@@ -174,6 +190,8 @@ def run_agent(cfg: dict, goal: str, *, policy: str | None = None,
             data = parse_json(r.text)
         except Fail:
             warn("model returned unusable JSON — stopping")
+            if web_task_entry:
+                web_task_entry["logs"].append({"type": "out", "text": "Model returned unusable JSON — stopping"})
             return r.text
 
         thought = str(data.get("thought") or "").strip()
@@ -183,18 +201,28 @@ def run_agent(cfg: dict, goal: str, *, policy: str | None = None,
 
         if thought:
             dim(f"[{step}/{max_steps}] {thought}")
+            if web_task_entry:
+                web_task_entry["logs"].append({"type": "thought", "text": f"[{step}/{max_steps}] {thought}"})
         if done or not cmd:
             if answer:
                 print()
                 print(answer)
+                if web_task_entry:
+                    web_task_entry["logs"].append({"type": "out", "text": f"Result: {answer}"})
             return answer or "(agent finished with no answer)"
 
         if not approve(cmd, policy):
             transcript.append({"cmd": cmd, "rc": 126, "out": "[skipped by user]"})
+            if web_task_entry:
+                web_task_entry["logs"].append({"type": "out", "text": f"[Skipped command by user]: {cmd}"})
             continue
 
         rc, out = run_cmd(cmd)
         transcript.append({"cmd": cmd, "rc": rc, "out": out})
+        if web_task_entry:
+            web_task_entry["logs"].append({"type": "cmd", "text": f"$ {cmd} (exit {rc})"})
+            if out:
+                web_task_entry["logs"].append({"type": "out", "text": truncate(out, 1000)})
         if out:
             print(truncate(out, 2000))
         if rc != 0:
